@@ -1,4 +1,4 @@
-import { buildModel, simulate, naiveUltimate } from "./ev.js";
+import { buildModel, simulate } from "./ev.js";
 import { PROFILES, FALLBACK_PROFILE, CATEGORY_META, PACKS_PER_DISPLAY } from "./rates.js";
 
 const $ = (id) => document.getElementById(id);
@@ -78,13 +78,10 @@ function saveSetOverrides() {
 function renderForms() {
   const pools = buildModel(state.set, state.rates, state.foil, opts()).pools;
   $("rateForm").innerHTML = RATE_KEYS.map((k) => {
-    const meta = state.profile.rates[k] || {};
     const n = (pools[k] || []).length;
     return `<div class="rate${n ? "" : " disabled"}">
-      <div class="name">${CATEGORY_META[k].label} <span class="muted num" style="font-weight:400">· ${n} card${n === 1 ? "" : "s"}</span>
-        ${meta.src ? `<span class="tag ${meta.src}">${meta.src}</span>` : ""}</div>
+      <div class="name">${CATEGORY_META[k].label} <span class="muted num" style="font-weight:400">· ${n} card${n === 1 ? "" : "s"}</span></div>
       <input type="text" inputmode="decimal" data-rate="${k}" value="${rateText(state.rates[k])}" ${n ? "" : "disabled"} aria-label="${CATEGORY_META[k].label} rate per pack" />
-      <div class="note">${esc(meta.note || "")}${n ? "" : " Not in this set."}</div>
     </div>`;
   }).join("");
 
@@ -114,9 +111,9 @@ function recompute() {
 
   // Warnings
   const warn = [];
-  if (state.profile.unknown) warn.push(`<b>${esc(set.name)}</b> has no pull-rate profile yet, so generic rates are in use. Set them under Assumptions.`);
-  if (model.hitSum + model.rates.epic > 2) warn.push("Hit + Epic rates add up to more than the 2 Rare-or-better slots, so the result is not physically possible.");
-  if (model.missing.length) warn.push(`${model.missing.length} chase card(s) have no TCGplayer price and count as $0: ${model.missing.slice(0, 5).map((c) => esc(c.name)).join(", ")}${model.missing.length > 5 ? "…" : ""}`);
+  if (state.profile.unknown) warn.push("Generic pull rates");
+  if (model.hitSum + model.rates.epic > 2) warn.push("Rates exceed 2 rare slots");
+  if (model.missing.length) warn.push(`Unpriced: ${model.missing.slice(0, 5).map((c) => esc(c.name)).join(", ")}${model.missing.length > 5 ? "…" : ""}`);
   $("warn").hidden = !warn.length;
   $("warn").innerHTML = warn.join("<br>");
 
@@ -125,7 +122,7 @@ function recompute() {
   renderBreakdown(model);
   renderTopCards(model);
 
-  $("sim").innerHTML = `<p class="muted">Simulating…</p>`;
+  $("sim").innerHTML = `<p class="muted">…</p>`;
   clearTimeout(simTimer);
   simTimer = setTimeout(() => {
     const sim = simulate(model, { boxes: 20000, packsPerBox: PACKS_PER_DISPLAY });
@@ -135,7 +132,7 @@ function recompute() {
 }
 
 function delta(ev, price) {
-  if (!price) return `<span class="muted">no sealed price listed</span>`;
+  if (!price) return "";
   const d = ev / price - 1;
   if (Math.abs(d) < 0.005) return `vs ${usd(price)} · <span class="muted">break-even</span>`;
   return `vs ${usd(price)} · <span class="${d >= 0 ? "pos" : "neg"}">${d >= 0 ? "+" : "−"}${pct(Math.abs(d), 0)}</span>`;
@@ -147,8 +144,8 @@ function renderKpis(model, packPrice, displayPrice, sim) {
   $("kpis").innerHTML = `
     <div class="kpi"><div class="label">EV per pack</div><div class="value">${usd(ev)}</div><div class="meta">${delta(ev, packPrice)}</div></div>
     <div class="kpi"><div class="label">EV per display</div><div class="value">${usd(box, 0)}</div><div class="meta">${delta(box, displayPrice)}</div></div>
-    <div class="kpi"><div class="label">Median display</div><div class="value">${sim ? usd(sim.pct.p50, 0) : "…"}</div><div class="meta">typical box, not the average</div></div>
-    <div class="kpi"><div class="label">Display beats price</div><div class="value">${sim && displayPrice ? pct(sim.probAtLeast(displayPrice), 0) : "…"}</div><div class="meta">${displayPrice ? `chance a box is worth ≥ ${usd(displayPrice, 0)}` : "no display price listed"}</div></div>`;
+    <div class="kpi"><div class="label">Median display</div><div class="value">${sim ? usd(sim.pct.p50, 0) : "…"}</div></div>
+    <div class="kpi"><div class="label">Display ≥ price</div><div class="value">${sim && displayPrice ? pct(sim.probAtLeast(displayPrice), 0) : "…"}</div><div class="meta">${displayPrice ? usd(displayPrice, 0) : ""}</div></div>`;
 }
 
 function renderUltimate(model) {
@@ -159,30 +156,19 @@ function renderUltimate(model) {
   const u = ult[0];
   const p = model.rates.ultimate;
   const evPack = p * (ult.reduce((s, x) => s + x.value, 0) / ult.length);
-  const naive = naiveUltimate(model);
-  const meta = state.profile.rates.ultimate || {};
-  let compare = "";
-  if (naive && p > 0) {
-    const r = naive.ratio;
-    compare = `<div class="compare"><b>Why other calculators differ:</b> putting the Ultimate in the Overnumbered pool (${(model.pools.overnumbered || []).length} cards + ${ult.length}) and splitting that rate evenly gives ${oneIn(naive.naivePerCard)} packs and ${usd(naive.naiveEV, 3)}/pack, `
-      + (r > 1.05 ? `<b>${r.toFixed(1)}× too high</b>.` : r < 0.95 ? `${(1 / r).toFixed(1)}× too low.` : `which happens to land close for this set.`)
-      + ` This calculator uses Riot's own per-pack rate for the Ultimate instead.</div>`;
-  }
   el.innerHTML = `<h2>Ultimate rare</h2>
     <div class="ult">
       ${u.card.img ? `<a href="${tcgUrl(u.card.id)}" target="_blank" rel="noopener"><img src="${esc(u.card.img)}" alt="${esc(u.card.name)}" loading="lazy" /></a>` : ""}
       <div>
-        <div><b>${esc(u.card.name)}</b> <span class="muted">${esc(u.card.num)}</span> <span class="tag ${meta.src || "assumed"}">${meta.src || "assumed"}</span></div>
+        <div><b>${esc(u.card.name)}</b> <span class="muted">${esc(u.card.num)}</span></div>
         <div class="facts">
-          <div><b>${usd(u.value, 0)}</b><span>price used</span></div>
+          <div><b>${usd(u.value, 0)}</b><span>price</span></div>
           <div><b>${oneIn(p)}</b><span>packs</span></div>
-          <div><b>${pct(perDisplay(p), 2)}</b><span>chance per display</span></div>
-          <div><b>${p > 0 ? Math.round(1 / (p * PACKS_PER_DISPLAY)).toLocaleString("en-US") : "—"}</b><span>displays per pull, on average</span></div>
+          <div><b>${pct(perDisplay(p), 2)}</b><span>per display</span></div>
+          <div><b>${p > 0 ? Math.round(1 / (p * PACKS_PER_DISPLAY)).toLocaleString("en-US") : "—"}</b><span>displays per pull</span></div>
           <div><b>${usd(evPack, 3)}</b><span>EV per pack</span></div>
-          <div><b>${model.total ? pct(evPack / model.total, 1) : "—"}</b><span>share of pack EV</span></div>
+          <div><b>${model.total ? pct(evPack / model.total, 1) : "—"}</b><span>share of EV</span></div>
         </div>
-        <p class="fine" style="margin:0 0 10px">${esc(meta.note || "")}</p>
-        ${compare}
       </div>
     </div>`;
 }
@@ -228,15 +214,15 @@ function renderSim(model, sim, displayPrice) {
   ].filter(([k]) => model.rates[k] > 0);
   $("sim").innerHTML = `
     <div class="pctl">
-      <div><b>${usd(sim.pct.p10, 0)}</b><span>bad box (10th pct)</span></div>
+      <div><b>${usd(sim.pct.p10, 0)}</b><span>10th pct</span></div>
       <div><b>${usd(sim.pct.p50, 0)}</b><span>median</span></div>
-      <div><b>${usd(sim.pct.p90, 0)}</b><span>great box (90th pct)</span></div>
+      <div><b>${usd(sim.pct.p90, 0)}</b><span>90th pct</span></div>
     </div>
     <div class="hist" role="img" aria-label="Distribution of simulated display values">
       ${counts.map((c, i) => `<i class="${displayPrice && ((i + 0.5) / bins) * hi >= displayPrice ? "over" : ""}" style="height:${(c / max) * 100}%" title="${usd((i / bins) * hi, 0)}–${usd(((i + 1) / bins) * hi, 0)}: ${pct(c / sim.boxes)}"></i>`).join("")}
     </div>
     <div class="hist-axis"><span>$0</span><span>${usd(hi / 2, 0)}</span><span>${usd(hi, 0)}+</span></div>
-    <div class="legend">${displayPrice ? `<span><i style="background:var(--bar)"></i>worth ≥ display price (${usd(displayPrice, 0)})</span><span><i style="background:var(--bar-2)"></i>below</span>` : ""}</div>
+    <div class="legend">${displayPrice ? `<span><i style="background:var(--bar)"></i>≥ ${usd(displayPrice, 0)}</span><span><i style="background:var(--bar-2)"></i>&lt; ${usd(displayPrice, 0)}</span>` : ""}</div>
     <table class="tbl" style="margin-top:10px">
       <tbody>${hitRows.map(([k, label]) => `<tr><td>Boxes with ≥1 ${label}</td><td class="r">${pct(sim.hitBoxShare[k], sim.hitBoxShare[k] < 0.1 ? 2 : 0)}</td></tr>`).join("")}</tbody>
     </table>`;
@@ -286,7 +272,7 @@ async function main() {
   try {
     state.index = await loadIndex();
   } catch (err) {
-    $("priceStamp").textContent = "Couldn't load price data. Run scripts/fetch-prices.mjs or check the GitHub Action.";
+    $("priceStamp").textContent = "Couldn't load prices.";
     return;
   }
   state.pricing = { ...PRICING_DEFAULTS, ...(store.get("rbev:pricing") || {}) };
@@ -294,7 +280,7 @@ async function main() {
   state.index.sets = state.index.sets.filter((s) => s.cardCount > 20);
   $("setSelect").innerHTML = state.index.sets.map((s) => `<option value="${esc(s.abbr)}">${esc(s.name)} (${esc(s.abbr)})</option>`).join("");
   const when = new Date(state.index.fetchedAt);
-  $("priceStamp").innerHTML = `TCGplayer prices via tcgcsv.com · updated ${when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`;
+  $("priceStamp").innerHTML = `Updated ${when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`;
   bind();
   await selectSet(location.hash.slice(1) || state.index.sets[0].abbr);
 }

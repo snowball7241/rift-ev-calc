@@ -30,15 +30,13 @@
 
     <div class="grid2">
       <section class="panel">
-        <h2>Where the value comes from</h2>
+        <h2>EV breakdown</h2>
         <div class="table-scroll"><table class="tbl" id="breakdown"></table></div>
-        <p class="fine">Expected count per pack × average price of the cards in that category. Within a category every card is treated as equally likely. Riot hasn't said otherwise, but hasn't promised it either.</p>
       </section>
 
       <section class="panel">
-        <h2>Opening a display (simulated)</h2>
+        <h2>Display simulation</h2>
         <div id="sim"></div>
-        <p class="fine">Monte Carlo of 20,000 displays of 24 packs, using the same slot model. EV is an average that a few huge hits pull upward. The median is what a typical box is actually worth.</p>
       </section>
     </div>
 
@@ -58,7 +56,7 @@
                 <option value="low">Low listing</option>
               </select>
             </label>
-            <label>You keep (after fees / selling discount)
+            <label>After fees
               <span class="suffix"><input type="number" id="sellThrough" min="0" max="100" step="1" /> %</span>
             </label>
             <label>Bulk: cards under
@@ -70,44 +68,21 @@
           </div>
           <h3>Foil slot rarity mix</h3>
           <div class="form" id="foilForm"></div>
-          <p class="fine">Riot hasn't published foil-slot odds. It's "mostly" Common/Uncommon, with occasional Rare/Epic upgrades.</p>
         </div>
         <div>
-          <h3>Pull rates (expected per pack)</h3>
+          <h3>Pull rates (per pack)</h3>
           <div id="rateForm" class="rates"></div>
-          <p class="fine">Enter as "1 in N packs" or a percentage. <span class="tag official">official</span> Riot-published, <span class="tag community">community</span> opening samples, <span class="tag assumed">assumed</span> no data.</p>
         </div>
       </div>
     </section>
 
     <section class="panel">
-      <h2>Cards that drive the EV</h2>
+      <h2>Top cards</h2>
       <div class="table-scroll"><table class="tbl" id="topCards"></table></div>
-    </section>
-
-    <section class="panel method">
-      <h2>How it's calculated</h2>
-      <ol>
-        <li><b>Pack layout.</b> 14 cards: 7 Common, 3 Uncommon, 2 Rare-or-better, 1 Foil, 1 Rune/Token. 24 packs per display.</li>
-        <li><b>Hits replace Rares.</b> Epics, Alt Arts, Special Arts, Overnumbered, Signature and Ultimate cards take a Rare-or-better slot, so expected Rares = 2 − (all those rates). They are never extra cards on top of the 14.</li>
-        <li><b>Ultimates get their own rate.</b> Riot publishes each Ultimate's odds directly: Unleashed's Baron Nashor in <em>"&lt; 0.1% of packs"</em>, Radiance's Packed Amphitheater in about 0.025% (≈1 in 4,000). Common mistakes:
-          <ul>
-            <li>Putting the Ultimate in the Overnumbered/Showcase pool and splitting one rate evenly. For Radiance this gives about 1 in 1,400 instead of 1 in 4,000, which nearly triples its value.</li>
-            <li>Reading "&lt; 0.1%" as exactly 0.1%. It's an upper bound, so the Baron's contribution here is a ceiling.</li>
-            <li>Applying per-display or per-case odds as if they were per-pack, or assuming one is guaranteed per case. Riot says none is guaranteed in any pack, box or case.</li>
-            <li>Matching by card name. "Baron Nashor (Alternate Art)" at ~$40 is a different product from the Ultimate. This tool matches TCGplayer's <code>(Ultimate)</code> printing.</li>
-          </ul>
-        </li>
-        <li><b>Prices.</b> Daily TCGplayer snapshot from <a href="https://tcgcsv.com" rel="noopener">tcgcsv.com</a>. Rares, Epics and Showcase cards are foil printings, so their foil price is used. Commons/Uncommons use non-foil, except in the foil slot. Promo-only printings are excluded.</li>
-        <li><b>Bulk.</b> By default, any card listed under $1 counts as $0, because bulk rarely sells individually at market price. You can change this under Assumptions. Set the cutoff to 0 to count every card at full price.</li>
-        <li><b>EV isn't profit.</b> Market price is not what you get selling singles. Use the "you keep" setting for fees, shipping and sell-through. Chase cards also move fast.</li>
-      </ol>
     </section>
   </main>
 
-  <footer class="wrap foot">
-    Prices via <a href="https://tcgcsv.com" rel="noopener">tcgcsv.com</a> (TCGplayer data). Not affiliated with Riot Games or TCGplayer. Pull rates are estimates; check the tags above.
-  </footer>
+  <footer class="wrap foot">Data: <a href="https://tcgcsv.com" rel="noopener">tcgcsv.com</a></footer>
 
   <script type="module" src="app.js"></script>
 </body>
