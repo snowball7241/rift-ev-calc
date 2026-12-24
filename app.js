@@ -77,11 +77,12 @@ function saveSetOverrides() {
 // ---------- forms ----------
 function renderForms() {
   const pools = buildModel(state.set, state.rates, state.foil, opts()).pools;
-  $("rateForm").innerHTML = RATE_KEYS.map((k) => {
-    const n = (pools[k] || []).length;
-    return `<div class="rate${n ? "" : " disabled"}">
+  // Only show categories that exist in this set (e.g. no Ultimate row for Vendetta).
+  $("rateForm").innerHTML = RATE_KEYS.filter((k) => (pools[k] || []).length).map((k) => {
+    const n = pools[k].length;
+    return `<div class="rate">
       <div class="name">${CATEGORY_META[k].label} <span class="muted num" style="font-weight:400">· ${n} card${n === 1 ? "" : "s"}</span></div>
-      <input type="text" inputmode="decimal" data-rate="${k}" value="${rateText(state.rates[k])}" ${n ? "" : "disabled"} aria-label="${CATEGORY_META[k].label} rate per pack" />
+      <input type="text" inputmode="decimal" data-rate="${k}" value="${rateText(state.rates[k])}" aria-label="${CATEGORY_META[k].label} rate per pack" />
     </div>`;
   }).join("");
 
