@@ -1,6 +1,6 @@
 {
  "categoryId": 89,
- "fetchedAt": "2026-12-30T02:03:21.996Z",
+ "fetchedAt": "2026-12-31T01:49:26.116Z",
  "source": "https://tcgcsv.com",
  "sets": [
   {
@@ -17,7 +17,7 @@
    "abbr": "RAD",
    "publishedOn": "2026-10-23T00:00:00",
    "file": "set-24819.json",
-   "cardCount": 246
+   "cardCount": 249
   },
   {
    "groupId": 24698,
